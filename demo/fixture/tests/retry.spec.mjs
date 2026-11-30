@@ -6,15 +6,24 @@ const image = Buffer.from(
 );
 
 test('a failed image upload can be retried', async ({ page }, testInfo) => {
-  await page.goto(new URL('../index.html', import.meta.url).href);
-  await page.getByLabel('Choose an image').setInputFiles({
-    name: 'sample.png',
-    mimeType: 'image/png',
-    buffer: image,
+  async function screenshot() {
+    return {
+      body: await page.getByRole('main').screenshot({ animations: 'disabled', timeout: 2000 }),
+      contentType: 'image/png',
+    };
+  }
+  await test.step('Select an image', async step => {
+    await page.goto(new URL('../index.html', import.meta.url).href);
+    await page.getByLabel('Choose an image').setInputFiles({
+      name: 'sample.png',
+      mimeType: 'image/png',
+      buffer: image,
+    });
+    await step.attach('reprocue-step', await screenshot());
   });
   await page.getByRole('button', { name: 'Upload image' }).click();
 
-  await test.step('ReproCue acceptance', async () => {
+  await test.step('ReproCue acceptance', async step => {
     const status = page.getByRole('status');
     const retry = page.getByRole('button', { name: 'Retry upload' });
 
@@ -22,14 +31,17 @@ test('a failed image upload can be retried', async ({ page }, testInfo) => {
       await expect(status).toHaveText('Upload failed. Try again.', { timeout: 2000 });
     } finally {
       try {
-        const body = await page.getByRole('main').screenshot({ animations: 'disabled', timeout: 2000 });
-        await testInfo.attach('reprocue-checkpoint', { body, contentType: 'image/png' });
+        const evidence = await screenshot();
+        await testInfo.attach('reprocue-checkpoint', evidence);
+        await step.attach('reprocue-step', evidence);
       } catch {
         // A screenshot is optional evidence. Preserve the original assertion result.
       }
     }
-    await expect(retry).toBeVisible();
-    await retry.click();
-    await expect(status).toHaveText('Upload complete.');
+    await test.step('Retry the upload', async () => {
+      await expect(retry).toBeVisible();
+      await retry.click();
+      await expect(status).toHaveText('Upload complete.');
+    });
   });
 });

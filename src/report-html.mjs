@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { stripVTControlCharacters } from 'node:util';
+import stepEvidence from './step-evidence.cjs';
 
 const styles = readFileSync(new URL('./report.css', import.meta.url), 'utf8').trimEnd();
 const comparisonScript = readFileSync(new URL('./report-comparison.js', import.meta.url), 'utf8').replace(/\r\n?/gu, '\n');
@@ -59,7 +60,48 @@ function overlayAvailable({ base, head }) {
     && base.subarray(16, 24).equals(head.subarray(16, 24));
 }
 
-export function htmlReport(report, checkpoints) {
+function stepStatus(step) {
+  if (!step) return 'Not reached';
+  return step.status === 'passed' ? 'Passed' : 'Failed';
+}
+
+function stepSide(label, step, image) {
+  const screenshot = image
+    ? `<img src="data:image/png;base64,${image.toString('base64')}" alt="${label} step checkpoint">`
+    : '';
+  return `<section class="step-result">
+      <h3>${label} · ${stepStatus(step)}</h3>${step?.reason ? `
+      <pre>${escape(step.reason)}</pre>` : ''}${screenshot ? `
+      ${screenshot}` : ''}
+    </section>`;
+}
+
+function stepComparisons(report, shots) {
+  const base = stepEvidence.normalizeSteps(report.base.steps);
+  const head = stepEvidence.normalizeSteps(report.head.steps);
+  if (!base.length && !head.length) return '';
+  const before = new Map(base.map(step => [step.id, step]));
+  const after = new Map(head.map(step => [step.id, step]));
+  const pairs = [...new Set([...after.keys(), ...before.keys()])];
+  const rows = pairs.map(id => {
+    const left = before.get(id);
+    const right = after.get(id);
+    const title = escape((right ?? left).title, 160);
+    return `<details>
+  <summary><strong>${title}</strong><span>Before ${stepStatus(left).toLowerCase()} · After ${stepStatus(right).toLowerCase()}</span></summary>
+  <div class="step-pair">
+    ${stepSide('Before', left, shots?.base?.get(id))}
+    ${stepSide('After', right, shots?.head?.get(id))}
+  </div>
+</details>`;
+  });
+  return `<section class="assertions step-list" aria-labelledby="step-title">
+    <h2 id="step-title">Steps</h2>
+    ${rows.join('\n    ')}
+  </section>`;
+}
+
+export function htmlReport(report, checkpoints, stepImages) {
   const [verdict, tone, symbol] = verdictLabels[report.verdict] ?? verdictLabels.inconclusive;
   const showOverlay = overlayAvailable(checkpoints);
   const missing = !checkpoints.base || !checkpoints.head;
@@ -104,6 +146,7 @@ ${styles}
     </div>` : ''}${missing ? `
     <p class="hint">Attach an image/png named <code>reprocue-checkpoint</code> in the Playwright scenario to show a checkpoint.</p>` : ''}
   </section>
+${stepComparisons(report, stepImages)}
   <section class="assertions" aria-labelledby="details">
     <h2 id="details">Details</h2>
     ${details('Before', report.base)}

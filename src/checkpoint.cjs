@@ -5,8 +5,8 @@ const maxBytes = 5 * 1024 * 1024;
 const maxPixels = 32 * 1024 * 1024;
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
-function png(data) {
-  if (!Buffer.isBuffer(data) || data.length < 33 || data.length > maxBytes
+function png(data, limit) {
+  if (!Buffer.isBuffer(data) || data.length < 33 || data.length > limit
       || !data.subarray(0, 8).equals(pngSignature) || data.readUInt32BE(8) !== 13
       || data.toString('ascii', 12, 16) !== 'IHDR') {
     return null;
@@ -16,16 +16,16 @@ function png(data) {
   return width > 0 && height > 0 && width * height <= maxPixels ? data : null;
 }
 
-function readPng(path) {
+function readPng(path, limit = maxBytes) {
   let fd;
   try {
     fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     const entry = fstatSync(fd);
-    if (!entry.isFile() || entry.size < 33 || entry.size > maxBytes) {
+    if (!entry.isFile() || entry.size < 33 || entry.size > limit) {
       return null;
     }
     const data = Buffer.alloc(entry.size);
-    return readSync(fd, data, 0, data.length, 0) === data.length ? png(data) : null;
+    return readSync(fd, data, 0, data.length, 0) === data.length ? png(data, limit) : null;
   } catch {
     return null;
   } finally {
@@ -35,14 +35,14 @@ function readPng(path) {
   }
 }
 
-function pngAttachment(attachments, output) {
-  const matches = (attachments ?? []).filter(attachment => attachment.name === 'reprocue-checkpoint');
+function pngAttachment(attachments, output, name = 'reprocue-checkpoint', limit = maxBytes) {
+  const matches = (attachments ?? []).filter(attachment => attachment.name === name);
   if (matches.length !== 1 || matches[0].contentType !== 'image/png') {
     return null;
   }
   const [attachment] = matches;
   if (attachment.body) {
-    return png(attachment.body);
+    return png(attachment.body, limit);
   }
   if (typeof attachment.path !== 'string') {
     return null;
@@ -53,7 +53,7 @@ function pngAttachment(attachments, output) {
     if (!suffix || suffix === '..' || suffix.startsWith(`..${sep}`) || isAbsolute(suffix)) {
       return null;
     }
-    return readPng(resolved);
+    return readPng(resolved, limit);
   } catch {
     return null;
   }
