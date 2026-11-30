@@ -157,3 +157,28 @@ ReproCue validates both revisions, publishes the report, and adds **View the bef
 See the [example pull request comment](https://github.com/zyw0815/ReproCue-example/pull/13#issuecomment-7083109095) and its [publication run](https://github.com/zyw0815/ReproCue-example/actions/runs/45051512391).
 
 See [Contributing](CONTRIBUTING.md) for the issue and branch workflow.
+
+## Connect a coding agent
+
+Run `npm ci` in your ReproCue checkout. Add this stdio server to your MCP client's configuration, substituting absolute paths for the tool and the Git repository.
+
+```json
+{
+  "mcpServers": {
+    "reprocue": {
+      "command": "node",
+      "args": [
+        "/path/to/ReproCue/bin/reprocue.mjs",
+        "mcp",
+        "--repo",
+        "/path/to/your-app"
+      ]
+    }
+  }
+}
+```
+
+- `reprocue_read_report` reads the report from your latest default CLI run. The result includes both commit IDs, the verdict, step outcomes, and the relative path to the HTML report.
+- Add `--allow-run` to expose `reprocue_start_verification` for that repository. Pass `base`, `head`, and `spec`, plus `project` if needed. Use the returned `run_id` with `reprocue_read_report` to see when the comparison is ready. Each run saves its own evidence.
+
+Enable `--allow-run` for repositories and revisions you trust. Verification installs their dependencies and runs their Playwright code locally, with the same prerequisites as `reprocue verify`.
