@@ -19,6 +19,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - run: npm ci --ignore-scripts
       - run: npm test
       - name: Prepare browser demo
         run: |
@@ -33,3 +34,7 @@ jobs:
           base: before-fix
           head: after-fix
           spec: tests/retry.spec.mjs
+      - name: Verify the MCP client path
+        run: node --test test/mcp.test.mjs
+        env:
+          REPROCUE_MCP_DEMO: ${{ runner.temp }}/reprocue-demo
