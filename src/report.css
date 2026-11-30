@@ -124,9 +124,14 @@ summary::marker { color: var(--accent); }
 .detail-content p { color: var(--muted); font-size: .88rem; }
 pre { margin: .6rem 0 0; white-space: pre-wrap; font-size: .84rem; line-height: 1.5; }
 footer { margin-top: 1.15rem; color: var(--muted); font-size: .88rem; }
+.step-list summary span { display: inline-block; margin-inline-start: .8rem; color: var(--muted); font-size: .86rem; }
+.step-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; padding: .85rem; border-top: 1px solid var(--line); }
+.step-result { min-width: 0; }
+.step-result img { display: block; width: 100%; margin-top: .6rem; border: 1px solid var(--line); border-radius: .4rem; }
 
 @media (max-width: 42rem) {
   .shots { grid-template-columns: 1fr; }
+  .step-pair { grid-template-columns: 1fr; }
   .comparison[data-mode=overlay] .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .comparison[data-mode=overlay] .revision-header { align-content: start; }
   .comparison[data-mode=overlay] .commit { margin-left: 0; }

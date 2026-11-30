@@ -107,6 +107,22 @@ ReproCue reads the committed spec from `--head` and runs it in a detached worktr
 
 The output contains `report.html`, `report.md`, `report.json`, and any screenshots and browser traces collected for each revision. The HTML report opens on its own and embeds the screenshots. Use test data for scenarios you plan to share as workflow artifacts.
 
+### Compare individual steps
+
+Wrap a meaningful action in `test.step()`. The report pairs named steps in the scenario by their source location and shows each side's result or whether that side never reached the step. With Playwright 1.51 or later, add a screenshot inside a step using its `step.attach()` callback.
+
+```js
+await test.step('Choose an image', async step => {
+  await page.getByLabel('Choose an image').setInputFiles('sample.png');
+  await step.attach('reprocue-step', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  });
+});
+```
+
+Each revision records up to twelve named steps and keeps one PNG of up to 768 KiB per step. Use `reprocue-checkpoint` for the main before-and-after comparison.
+
 ## Add a pull request check
 
 1. Run `reprocue init` in your application repository or copy the [example workflow](examples/reprocue.yml) to `.github/workflows/reprocue.yml`.
