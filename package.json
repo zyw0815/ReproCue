@@ -1,6 +1,6 @@
 {
   "name": "reprocue",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "private": true,
   "description": "Verify bug fixes with replayable tests on GitHub pull requests.",
   "engines": {
