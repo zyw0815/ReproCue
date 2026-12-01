@@ -4,7 +4,7 @@ Run the same Playwright test before and after a proposed bug fix. ReproCue recor
 
 ![ReproCue report showing an upload stuck in progress before the fix and a retry button after it](docs/report-preview.png)
 
-[Open a published report in your browser](https://zyw0815.github.io/ReproCue-example/reports/pr-13/4b74e1806a8798788bcd2174a918f3512263bca9/45051356861-1/)
+[Open a published report with step-by-step comparisons](https://zyw0815.github.io/ReproCue-pages-validation/reports/pr-2/8d5096d910c7c0b89f50e19fd48b801fd4745590/46581180534-1/)
 
 ## Try the demo
 
