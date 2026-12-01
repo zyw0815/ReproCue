@@ -2,6 +2,10 @@
 
 Run the same Playwright test before and after a proposed bug fix. ReproCue records which commits were tested, shows whether the behavior changed, and keeps screenshots and browser traces with the result.
 
+![ReproCue report showing an upload stuck in progress before the fix and a retry button after it](docs/report-preview.png)
+
+[Open a published report in your browser](https://zyw0815.github.io/ReproCue-example/reports/pr-13/4b74e1806a8798788bcd2174a918f3512263bca9/45051356861-1/)
+
 ## Try the demo
 
 Run the demo on macOS or Linux with Git, Node.js 22 or newer, and npm. It installs Playwright Chromium if needed and creates a disposable Git repository with two commits. In the first, a failed image upload leaves the page spinning. In the second, the user sees an error and can retry.
@@ -103,6 +107,22 @@ ReproCue reads the committed spec from `--head` and runs it in a detached worktr
 
 The output contains `report.html`, `report.md`, `report.json`, and any screenshots and browser traces collected for each revision. The HTML report opens on its own and embeds the screenshots. Use test data for scenarios you plan to share as workflow artifacts.
 
+### Compare individual steps
+
+Wrap a meaningful action in `test.step()`. The report pairs named steps in the scenario by their source location and shows each side's result or whether that side never reached the step. With Playwright 1.51 or later, add a screenshot inside a step using its `step.attach()` callback.
+
+```js
+await test.step('Choose an image', async step => {
+  await page.getByLabel('Choose an image').setInputFiles('sample.png');
+  await step.attach('reprocue-step', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  });
+});
+```
+
+Each revision records up to twelve named steps and keeps one PNG of up to 768 KiB per step. Use `reprocue-checkpoint` for the main before-and-after comparison.
+
 ## Add a pull request check
 
 1. Run `reprocue init` in your application repository or copy the [example workflow](examples/reprocue.yml) to `.github/workflows/reprocue.yml`.
@@ -117,6 +137,8 @@ The output contains `report.html`, `report.md`, `report.json`, and any screensho
 
 For a same-repository PR, the reporting job adds or updates one **ReproCue verification** comment in **Conversation**. It shows both outcomes and links to the evidence. The job has permission to write PR comments and runs separately from the read-only test job.
 
+The comment starts with an artifact download. To add a link that opens the report in a browser, run the [Pages publication workflow](#publish-an-approved-report-to-github-pages) while the PR is open.
+
 From **Checks → Summary**, you can see the verdict, both commit SHAs, and any assertion errors. Open the `reprocue-evidence` artifact and then open `report.html` in a browser to compare the screenshots. Fork PRs use the Checks summary and artifact.
 
 The [separate example repository](https://github.com/zyw0815/ReproCue-example) shows this setup on the upload demo.
@@ -128,10 +150,35 @@ Use this workflow in a public repository when both screenshots and the assertion
 1. In the repository's **Settings → Pages**, select **GitHub Actions** as the source. If the `github-pages` environment restricts deployments by branch, allow the default branch.
 2. Copy [Publish ReproCue report](examples/publish-reprocue.yml) to `.github/workflows/publish-reprocue.yml` on the default branch. For a site with already reviewed static content, set `seed-directory` to that folder. The example seeds from `docs/` on the first deployment.
 3. Run the PR check for a same-repository fix and review its successful artifact. Make sure the test supplied a screenshot for each revision.
-4. Under **Actions → Publish ReproCue report → Run workflow**, select the default branch and enter the PR number and numeric ID from the verification run URL. This dispatch is the maintainer's approval to publish that specific report.
+4. Before merging the PR, go to **Actions → Publish ReproCue report → Run workflow**, select the default branch and enter the PR number and numeric ID from the verification run URL. This dispatch is the maintainer's approval to publish that specific report.
 
 ReproCue validates both revisions, publishes the report, and adds **View the before-and-after comparison** to the PR comment. Each report has a commit- and run-specific address. The generated `reprocue-pages` branch keeps the published site snapshot so future deployments include earlier reports.
 
 See the [example pull request comment](https://github.com/zyw0815/ReproCue-example/pull/13#issuecomment-7083109095) and its [publication run](https://github.com/zyw0815/ReproCue-example/actions/runs/45051512391).
 
 See [Contributing](CONTRIBUTING.md) for the issue and branch workflow.
+
+## Connect a coding agent
+
+Run `npm ci` in your ReproCue checkout. Add this stdio server to your MCP client's configuration, substituting absolute paths for the tool and the Git repository.
+
+```json
+{
+  "mcpServers": {
+    "reprocue": {
+      "command": "node",
+      "args": [
+        "/path/to/ReproCue/bin/reprocue.mjs",
+        "mcp",
+        "--repo",
+        "/path/to/your-app"
+      ]
+    }
+  }
+}
+```
+
+- `reprocue_read_report` reads the report from your latest default CLI run. The result includes both commit IDs, the verdict, step outcomes, and the relative path to the HTML report.
+- Add `--allow-run` to expose `reprocue_start_verification` for that repository. Pass `base`, `head`, and `spec`, plus `project` if needed. Use the returned `run_id` with `reprocue_read_report` to see when the comparison is ready. Each run saves its own evidence.
+
+Enable `--allow-run` for repositories and revisions you trust. Verification installs their dependencies and runs their Playwright code locally, with the same prerequisites as `reprocue verify`.

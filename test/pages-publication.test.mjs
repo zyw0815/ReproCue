@@ -88,6 +88,25 @@ test('renders only trusted HTML from the approved evidence and embeds both PNGs'
   assert.equal(html.split(image.toString('base64')).length - 1, 2);
 });
 
+test('renders step comparisons from bounded files under the approved run', t => {
+  const { directory, json, report, publication } = evidence(t);
+  const step = { id: '17-6-1', title: 'Retry <script>', status: 'failed', reason: 'Expected: enabled', checkpoint: true };
+  report.base.steps = [step, { ...step, id: '../../other' }];
+  const path = join(directory, report.run, 'base', 'step-17-6-1.png');
+  writeFileSync(path, image);
+  writeFileSync(json, JSON.stringify(report));
+
+  const html = renderApprovedEvidence(directory, publication);
+  assert.match(html, /Retry &lt;script&gt;/u);
+  assert.match(html, /After · Not reached/u);
+  assert.match(html, /Expected: enabled/u);
+  assert.equal(html.split(image.toString('base64')).length - 1, 3);
+
+  rmSync(path);
+  symlinkSync(join(directory, report.base.checkpoint), path);
+  assert.equal(renderApprovedEvidence(directory, publication).split(image.toString('base64')).length - 1, 2);
+});
+
 test('rejects evidence for a stale base or a different passing assertion', t => {
   const { directory, json, report, publication } = evidence(t);
   assert.throws(() => renderApprovedEvidence(directory, { ...publication, base: 'c'.repeat(40) }), /current PR revisions/u);

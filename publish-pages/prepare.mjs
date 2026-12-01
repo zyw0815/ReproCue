@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import checkpoint from '../src/checkpoint.cjs';
 import { htmlReport } from '../src/report-html.mjs';
 import { verdict } from '../src/verify.mjs';
+import stepEvidence from '../src/step-evidence.cjs';
 
 const sha = /^[a-f0-9]{40}$/u;
 const artifactName = 'reprocue-evidence';
@@ -97,7 +98,7 @@ export function renderApprovedEvidence(directory, publication) {
       throw new Error(`The ${side} checkpoint is not a valid bounded PNG.`);
     }
   }
-  return htmlReport({ ...report, summary }, screenshots);
+  return htmlReport({ ...report, summary }, screenshots, stepEvidence.loadStepImages(report, root));
 }
 
 function gh(args, description) {

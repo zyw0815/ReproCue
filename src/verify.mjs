@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import checkpoint from './checkpoint.cjs';
 import { htmlReport } from './report-html.mjs';
+import stepEvidence from './step-evidence.cjs';
 
 const reporter = fileURLToPath(new URL('./playwright-reporter.cjs', import.meta.url));
 const outputMarker = 'ReproCue output v1\n';
@@ -119,16 +120,18 @@ function classify(resultPath, execution, expectedFile) {
     return { status: 'inconclusive', reason: 'Select one scenario in one Playwright project, using --project if needed.' };
   }
   const [test] = result.tests;
+  const steps = test.file === expectedFile ? stepEvidence.normalizeSteps(test.steps) : [];
+  const progress = steps.length ? { steps } : {};
   if (test.file !== expectedFile || test.expectedStatus !== 'passed' || !test.acceptanceObserved) {
-    return { status: 'inconclusive', reason: test.error ?? 'Run one ordinary test with an expect() inside one ReproCue acceptance step.' };
+    return { ...progress, status: 'inconclusive', reason: test.error ?? 'Run one ordinary test with an expect() inside one ReproCue acceptance step.' };
   }
   if (test.status === 'passed' && result.status === 'passed' && execution.status === 0) {
-    return { status: 'passed', reason: 'Acceptance assertion passed.', test: test.title, assertions: test.passedAssertions };
+    return { ...progress, status: 'passed', reason: 'Acceptance assertion passed.', test: test.title, assertions: test.passedAssertions };
   }
   if (test.status === 'failed' && test.acceptanceFailed && result.status === 'failed' && execution.status === 1) {
-    return { status: 'assertion-failed', reason: test.error, test: test.title, assertions: test.failedAssertions };
+    return { ...progress, status: 'assertion-failed', reason: test.error, test: test.title, assertions: test.failedAssertions };
   }
-  return { status: 'inconclusive', reason: test.error ?? `Playwright reported ${test.status}.` };
+  return { ...progress, status: 'inconclusive', reason: test.error ?? `Playwright reported ${test.status}.` };
 }
 
 function runSide(repo, worktree, evidence, commit, options, content) {
@@ -257,7 +260,7 @@ export function verify(options, cwd = process.cwd()) {
   }
   writeFileSync(join(evidence, 'report.json'), `${JSON.stringify(report, null, 2)}\n`, { flag: 'wx' });
   writeFileSync(join(evidence, 'report.md'), markdown(report), { flag: 'wx' });
-  writeFileSync(join(evidence, 'report.html'), htmlReport(report, checkpoints), { flag: 'wx' });
+  writeFileSync(join(evidence, 'report.html'), htmlReport(report, checkpoints, stepEvidence.loadStepImages(report, output)), { flag: 'wx' });
   renameSync(join(evidence, 'report.json'), reportPath);
   renameSync(join(evidence, 'report.md'), join(output, 'report.md'));
   renameSync(join(evidence, 'report.html'), join(output, 'report.html'));

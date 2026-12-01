@@ -9,6 +9,7 @@ const usage = [
   'Usage: reprocue verify --base <ref> --head <ref> --spec <file> [--output <dir>] [--project <name>]',
   '       reprocue record <url> --spec <file> [--expect-text <text>] [--channel <name> | --from-codegen <file>]',
   '       reprocue init [--ref <git-ref>]',
+  '       reprocue mcp --repo <directory> [--allow-run]',
 ].join('\n');
 
 function runVerify(args) {
@@ -29,7 +30,7 @@ function runVerify(args) {
     console.log(usage);
   } else {
     if (positionals.length !== 1 || positionals[0] !== 'verify') {
-      throw new Error('Expected the verify, record or init command.');
+      throw new Error('Expected the verify, record, init or mcp command.');
     }
     if (Object.values(values).some(value => value === '') || !values.base || !values.head || !values.spec) {
       throw new Error('Specify non-empty --base, --head and --spec values.');
@@ -91,12 +92,28 @@ function runInit(args) {
   console.log('Commit the workflow. Add a ReproCue-Spec line and the reprocue label to a pull request.');
 }
 
+async function runMcp(args) {
+  const { values } = parseArgs({
+    args,
+    options: { repo: { type: 'string' }, 'allow-run': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } },
+  });
+  if (values.help) {
+    console.log(usage);
+    return;
+  }
+  if (!values.repo) throw new Error('Specify the Git repository with --repo.');
+  const { serveRepository } = await import('../src/mcp.mjs');
+  serveRepository(values.repo, values['allow-run']);
+}
+
 try {
   const args = process.argv.slice(2);
   if (args[0] === 'record') {
     runRecord(args.slice(1));
   } else if (args[0] === 'init') {
     runInit(args.slice(1));
+  } else if (args[0] === 'mcp') {
+    await runMcp(args.slice(1));
   } else {
     runVerify(args);
   }
