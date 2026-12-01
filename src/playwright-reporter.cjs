@@ -1,6 +1,7 @@
 const { writeFileSync } = require('node:fs');
 const { dirname, join } = require('node:path');
 const { pngAttachment } = require('./checkpoint.cjs');
+const { captureSteps, filename } = require('./step-evidence.cjs');
 
 function errorText(error) {
   return error.message ?? error.value ?? 'Unknown Playwright error';
@@ -41,6 +42,7 @@ module.exports = class ReproCueReporter {
   errors = [];
   tests = [];
   checkpoint = null;
+  steps = [];
 
   onError(error) {
     this.errors.push(errorText(error));
@@ -67,12 +69,25 @@ module.exports = class ReproCueReporter {
     });
     if (this.tests.length === 1) {
       const evidence = dirname(process.env.REPROCUE_RESULT_FILE);
-      this.checkpoint = pngAttachment(result.attachments, join(evidence, 'artifacts'));
+      const artifacts = join(evidence, 'artifacts');
+      this.checkpoint = pngAttachment(result.attachments, artifacts);
+      this.steps = captureSteps(result.steps, test.location.file, artifacts);
     }
   }
 
   onEnd(result) {
     const output = process.env.REPROCUE_RESULT_FILE;
+    if (this.tests.length === 1 && this.steps.length) {
+      this.tests[0].steps = this.steps.map(({ image, ...step }) => {
+        if (!image) return step;
+        try {
+          writeFileSync(join(dirname(output), filename(step.id)), image, { flag: 'wx' });
+          return { ...step, checkpoint: true };
+        } catch {
+          return step;
+        }
+      });
+    }
     writeFileSync(output, JSON.stringify({
       status: result.status,
       errors: this.errors,
