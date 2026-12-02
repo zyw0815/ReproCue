@@ -41,7 +41,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: zyw0815/ReproCue/publish-pages@v0.1.0-alpha.3
+      - uses: zyw0815/ReproCue/publish-pages@v0.1.0
         id: report
         with:
           pull-request: ${{ inputs.pull-request }}
