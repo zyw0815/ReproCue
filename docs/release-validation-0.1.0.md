@@ -30,12 +30,13 @@ The same acceptance file runs on both revisions. It observes the browser sending
 
 The initial integration needed two test corrections. The error list prefixes the message with the field name, and remote font downloads could exceed the screenshot timeout. The scenario now waits for the complete message, blocks font downloads, and allows ten seconds for evidence capture. These changes are in the external acceptance test.
 
-Commands used from the application repository included the following.
+Repeat the comparison from the application repository using the recorded commits.
 
 ```sh
 node /path/to/ReproCue/bin/reprocue.mjs init
 node /path/to/ReproCue/bin/reprocue.mjs verify \
-  --base origin/develop --head HEAD \
+  --base 67255f2b174d7503ccc7188098b25a6202a7f814 \
+  --head 2333ade6ae6b7389cee666134935c62324e77bc3 \
   --spec reprocue-tests/edit-article.spec.mjs
 node /path/to/ReproCue/bin/reprocue.mjs record \
   http://127.0.0.1:4218/login \
